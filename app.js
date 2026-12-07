@@ -16,6 +16,8 @@ let toastTimer = null;
 let pendingBackup = null;
 let restoreVerified = false;
 let restoreVerifiedSnapshot = null;
+let restoreExpectedStorageSnapshot = null;
+let hasRestoreExpectedStorageSnapshot = false;
 let restoreGeneration = 0;
 let restoreInProgress = false;
 let isSaving = false;
@@ -731,6 +733,8 @@ function clearRestoreState() {
   pendingBackup = null;
   restoreVerified = false;
   restoreVerifiedSnapshot = null;
+  restoreExpectedStorageSnapshot = null;
+  hasRestoreExpectedStorageSnapshot = false;
   restoreInProgress = false;
   $('restore-passphrase').value = '';
   $('restore-error').textContent = '';
@@ -792,12 +796,16 @@ async function verifyBackup() {
   const backupToVerify = pendingBackup;
   restoreVerified = false;
   restoreVerifiedSnapshot = null;
+  restoreExpectedStorageSnapshot = null;
+  hasRestoreExpectedStorageSnapshot = false;
   $('restore-confirm-step').hidden = true;
   $('restore-verify-step').hidden = false;
   restoreInProgress = true;
   setButtonBusy($('verify-backup'), true, 'Verifying…');
   $('restore-error').textContent = '';
   try {
+    restoreExpectedStorageSnapshot = localStorage.getItem(STORAGE_KEY);
+    hasRestoreExpectedStorageSnapshot = true;
     const result = await decryptVaultEnvelope(backupToVerify, passphrase, validateBackupVault);
     if (verificationGeneration !== restoreGeneration || pendingBackup !== backupToVerify) return;
     const itemCount = result.vault.items.length;
@@ -824,7 +832,7 @@ async function verifyBackup() {
   }
 }
 async function confirmRestore() {
-  if (!pendingBackup || !restoreVerified || restoreInProgress ||
+  if (!pendingBackup || !restoreVerified || restoreInProgress || !hasRestoreExpectedStorageSnapshot ||
       !restoreVerifiedSnapshot || JSON.stringify(pendingBackup) !== restoreVerifiedSnapshot) {
     $('restore-confirm-error').textContent = 'Verify this backup again before restoring it.';
     return;
@@ -845,13 +853,20 @@ async function confirmRestore() {
         cancelled.name = 'AbortError';
         throw cancelled;
       }
+      if (localStorage.getItem(STORAGE_KEY) !== restoreExpectedStorageSnapshot) {
+        const conflict = new Error('Vault changed while the backup was being verified. Restore was cancelled. Unlock the latest vault before continuing.');
+        conflict.name = 'VaultConflictError';
+        throw conflict;
+      }
       localStorage.setItem(STORAGE_KEY, backupSnapshot);
     });
     closeRestoreDialog();
     lockVault();
     showToast('Backup restored. Unlock it with the passphrase used to create it.');
   } catch (error) {
-    if (error?.name !== 'AbortError') {
+    if (error?.name === 'VaultConflictError') {
+      lockVault('unlock', false, error.message);
+    } else if (error?.name !== 'AbortError') {
       $('restore-confirm-error').textContent = storageErrorMessage(error, 'Browser storage could not restore this backup. Your current vault was not changed.');
     }
   } finally {
