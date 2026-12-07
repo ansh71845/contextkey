@@ -455,6 +455,77 @@ async function main() {
     await restorePage.locator('#restore-confirm-step').waitFor({ state: 'visible' });
     await restorePage.getByText('This encrypted backup contains 1 entry.').waitFor();
 
+    const sameTabRestoreRaceContext = await browser.newContext(mobile);
+    const sameTabRestoreRacePage = await sameTabRestoreRaceContext.newPage();
+    await createVault(sameTabRestoreRacePage, PASS_A);
+    await addEntry(sameTabRestoreRacePage, 'Same-tab baseline', 'This newer vault must not be overwritten.', true);
+    await sameTabRestoreRacePage.evaluate(() => {
+      window.__originalDecryptForRestoreRace = decryptVaultEnvelope;
+      window.__restoreVerificationStarted = false;
+      decryptVaultEnvelope = async (...args) => {
+        window.__restoreVerificationStarted = true;
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        return window.__originalDecryptForRestoreRace(...args);
+      };
+    });
+    await sameTabRestoreRacePage.locator('#restore-file').setInputFiles({
+      name: 'same-tab-race.ckvault', mimeType: 'application/json', buffer: backupBuffer
+    });
+    await sameTabRestoreRacePage.locator('#restore-passphrase').fill(PASS_B);
+    await sameTabRestoreRacePage.locator('#verify-backup').click();
+    await sameTabRestoreRacePage.waitForFunction(() => window.__restoreVerificationStarted === true);
+    const newerSameTabSnapshot = await sameTabRestoreRacePage.evaluate(async (passphrase) => {
+      const current = JSON.parse(localStorage.getItem('contextkey.encrypted.v1'));
+      const unlocked = await window.__originalDecryptForRestoreRace(current, passphrase, normalizeStoredVault);
+      const now = new Date().toISOString();
+      const nextVault = {
+        version: 1,
+        items: [...unlocked.vault.items, {
+          id: 'same-tab-newer-entry', section: 'About', title: 'Same-tab newer entry',
+          content: 'This write happened during backup verification.', shareable: true,
+          createdAt: now, updatedAt: now
+        }]
+      };
+      const serialized = JSON.stringify(await encryptObject(nextVault, unlocked.key, unlocked.salt));
+      localStorage.setItem('contextkey.encrypted.v1', serialized);
+      return serialized;
+    }, PASS_A);
+    await sameTabRestoreRacePage.getByRole('heading', { name: 'Backup verified' }).waitFor();
+    await sameTabRestoreRacePage.locator('#confirm-restore').click();
+    await sameTabRestoreRacePage.locator('#gate').waitFor({ state: 'visible' });
+    assert.equal(await sameTabRestoreRacePage.evaluate(() => localStorage.getItem('contextkey.encrypted.v1')), newerSameTabSnapshot,
+      'same-tab storage changes during verification must never be overwritten');
+    assert.match(await sameTabRestoreRacePage.locator('#gate-error').innerText(), /Vault changed while the backup was being verified/,
+      'a same-tab restore conflict must lock the stale session and explain the conflict');
+    const sameTabCommittedTitles = await sameTabRestoreRacePage.evaluate(async (passphrase) => {
+      const envelope = JSON.parse(localStorage.getItem('contextkey.encrypted.v1'));
+      const result = await window.__originalDecryptForRestoreRace(envelope, passphrase, normalizeStoredVault);
+      return result.vault.items.map((item) => item.title);
+    }, PASS_A);
+    assert.ok(sameTabCommittedTitles.includes('Same-tab newer entry'));
+    assert.equal(sameTabCommittedTitles.includes('Restored sample'), false);
+    await sameTabRestoreRaceContext.close();
+
+    const emptyStorageRestoreContext = await browser.newContext(mobile);
+    const emptyStorageRestorePage = await emptyStorageRestoreContext.newPage();
+    await createVault(emptyStorageRestorePage, PASS_A);
+    await emptyStorageRestorePage.evaluate(() => localStorage.removeItem('contextkey.encrypted.v1'));
+    await emptyStorageRestorePage.locator('#restore-file').setInputFiles({
+      name: 'restore-into-empty-storage.ckvault', mimeType: 'application/json', buffer: backupBuffer
+    });
+    await emptyStorageRestorePage.locator('#restore-passphrase').fill(PASS_B);
+    await emptyStorageRestorePage.locator('#verify-backup').click();
+    await emptyStorageRestorePage.getByRole('heading', { name: 'Backup verified' }).waitFor();
+    await emptyStorageRestorePage.locator('#confirm-restore').click();
+    await emptyStorageRestorePage.locator('#gate').waitFor({ state: 'visible' });
+    await emptyStorageRestorePage.locator('#unlock-pass').fill(PASS_B);
+    await emptyStorageRestorePage.locator('#unlock-vault').click();
+    await emptyStorageRestorePage.locator('#app').waitFor({ state: 'visible' });
+    await navigate(emptyStorageRestorePage, 'library');
+    assert.equal(await emptyStorageRestorePage.getByText('Restored sample', { exact: true }).count(), 1,
+      'a null initial storage snapshot must be valid when storage remains empty until restore');
+    await emptyStorageRestoreContext.close();
+
     await restorePage.evaluate(() => {
       window.__originalStorageSetItem = Storage.prototype.setItem;
       Storage.prototype.setItem = function (key, value) {
@@ -737,6 +808,40 @@ async function main() {
       'the stale tab must clear both decrypted vault state and its CryptoKey');
     assert.equal(await primaryTab.locator('#context-list').innerText(), '',
       'the stale tab must remove decrypted entry content from the DOM');
+
+    await primaryTab.locator('#unlock-pass').fill(PASS_A);
+    await primaryTab.locator('#unlock-vault').click();
+    await primaryTab.locator('#app').waitFor({ state: 'visible' });
+
+    await navigate(primaryTab, 'overview');
+    await primaryTab.evaluate(() => {
+      window.__originalDecryptForCrossTabRestore = decryptVaultEnvelope;
+      window.__restoreVerificationStarted = false;
+      decryptVaultEnvelope = async (...args) => {
+        window.__restoreVerificationStarted = true;
+        await new Promise((resolve) => setTimeout(resolve, 700));
+        return window.__originalDecryptForCrossTabRestore(...args);
+      };
+    });
+    await primaryTab.locator('#restore-file').setInputFiles({
+      name: 'cross-tab-race.ckvault', mimeType: 'application/json', buffer: backupBuffer
+    });
+    await primaryTab.locator('#restore-passphrase').fill(PASS_B);
+    await primaryTab.locator('#verify-backup').click();
+    await primaryTab.waitForFunction(() => window.__restoreVerificationStarted === true);
+    await addEntry(secondTab, 'Cross-tab newer restore guard', 'A peer write during verification must win.', false);
+    await primaryTab.locator('#gate').waitFor({ state: 'visible' });
+    assert.equal(await primaryTab.locator('#restore-dialog').isVisible(), false,
+      'a real cross-tab storage event must cancel and close the pending restore');
+    const crossTabRestoreTitles = await secondTab.evaluate(async (passphrase) => {
+      const envelope = JSON.parse(localStorage.getItem('contextkey.encrypted.v1'));
+      const result = await decryptVaultEnvelope(envelope, passphrase, normalizeStoredVault);
+      return result.vault.items.map((item) => item.title);
+    }, PASS_A);
+    assert.ok(crossTabRestoreTitles.includes('Cross-tab newer restore guard'),
+      'the peer tab write must remain the committed vault');
+    assert.equal(crossTabRestoreTitles.includes('Restored sample'), false,
+      'the pending restore must not overwrite the newer peer vault');
 
     await primaryTab.locator('#unlock-pass').fill(PASS_A);
     await primaryTab.locator('#unlock-vault').click();
