@@ -384,3 +384,26 @@ test('same-origin session changes clear the stale vault and broadcast lock-only 
   assert.match(app, /vaultStorageSnapshot = storedSnapshot/);
   assert.match(app, /localStorage\.getItem\(STORAGE_KEY\) !== storedSnapshot/);
 });
+
+
+test('backup restore rejects storage changes that occur during asynchronous verification', () => {
+  assert.match(app, /let restoreExpectedStorageSnapshot = null/);
+  assert.match(app, /let hasRestoreExpectedStorageSnapshot = false/);
+  const clearStart = app.indexOf('function clearRestoreState()');
+  const clearEnd = app.indexOf('\nfunction closeRestoreDialog()', clearStart);
+  const clear = app.slice(clearStart, clearEnd);
+  assert.match(clear, /restoreExpectedStorageSnapshot = null/);
+  assert.match(clear, /hasRestoreExpectedStorageSnapshot = false/);
+  const verifyStart = app.indexOf('async function verifyBackup()');
+  const verifyEnd = app.indexOf('\nasync function confirmRestore()', verifyStart);
+  const verify = app.slice(verifyStart, verifyEnd);
+  assert.ok(verify.indexOf('localStorage.getItem(STORAGE_KEY)') < verify.indexOf('await decryptVaultEnvelope'));
+  assert.match(verify, /hasRestoreExpectedStorageSnapshot = true/);
+  const restoreStart = app.indexOf('async function confirmRestore()');
+  const restoreEnd = app.indexOf('\nasync function wipeVault()', restoreStart);
+  const restore = app.slice(restoreStart, restoreEnd);
+  assert.ok(restore.indexOf('withVaultStorageLock') < restore.indexOf('localStorage.getItem(STORAGE_KEY)'));
+  assert.match(restore, /localStorage\.getItem\(STORAGE_KEY\) !== restoreExpectedStorageSnapshot/);
+  assert.match(restore, /conflict\.name = 'VaultConflictError'/);
+  assert.match(restore, /lockVault\('unlock', false, error\.message\)/);
+});
