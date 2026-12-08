@@ -134,7 +134,7 @@ test('storage errors do not commit an unsaved entry to the in-memory vault', () 
 });
 
 test('service worker cache is versioned and offline HTML fallback is navigation-only', () => {
-  assert.match(sw, /contextkey-shell-v11/);
+  assert.match(sw, /contextkey-shell-v12/);
   assert.match(sw, /event\.request\.mode === 'navigate'/);
   const fetchHandler = sw.slice(sw.indexOf("self.addEventListener('fetch'"));
   assert.match(fetchHandler, /if \(event\.request\.mode === 'navigate'\) return caches\.match\('\.\/index\.html'\)/);
@@ -269,7 +269,7 @@ test('Markdown and text imports are local, bounded, editable, selectable, and pr
   assert.match(app, /data-markdown-title/);
   assert.match(app, /data-markdown-content/);
   assert.match(app, /await persistVault\(nextVault\)/);
-  assert.match(sw, /contextkey-shell-v11/);
+  assert.match(sw, /contextkey-shell-v12/);
 });
 
 
@@ -279,7 +279,7 @@ test('release foundation includes mobile navigation, legal links, favicon metada
  assert.match(html,/rel="apple-touch-icon"/); assert.match(app,/function closeMobileMenu\(/);
  assert.match(app,/event\.key === 'Escape'/); assert.match(css,/overflow-x:hidden/);
  assert.match(workflow,/privacy\.html terms\.html 404\.html legal\.css legal\.js/);
- assert.match(sw,/contextkey-shell-v11/);
+ assert.match(sw,/contextkey-shell-v12/);
 });
 
 
@@ -454,4 +454,41 @@ test('Vercel response headers cover every route without conflicting service-work
     assert.match(metaPolicy[1], /object-src 'none'/);
     assert.doesNotMatch(metaPolicy[1], /unsafe-inline|unsafe-eval/);
   }
+});
+
+
+test('vault writes fail closed when Web Locks are unavailable', () => {
+  const start = app.indexOf('async function withVaultStorageLock');
+  const end = app.indexOf('async function persistVault', start);
+  const lock = app.slice(start, end);
+  assert.ok(lock.includes("error.name = 'SafeStorageLockUnavailableError'"));
+  assert.ok(lock.includes('navigator.locks.request'));
+  assert.equal(lock.includes('return operation()'), false);
+  assert.ok(app.includes("error?.name === 'SafeStorageLockUnavailableError'"));
+});
+
+test('locking clears transient notifications as well as decrypted UI state', () => {
+  assert.ok(app.includes('function clearToast()'));
+  const start = app.indexOf('function clearSession()');
+  const end = app.indexOf('\nfunction finishPendingLock()', start);
+  const clear = app.slice(start, end);
+  assert.ok(clear.includes('clearToast()'));
+  assert.ok(clear.includes('share-pack'));
+});
+
+test('system sharing receives only the selected share-ready context pack', () => {
+  const start = app.indexOf('function makePack()');
+  const end = app.indexOf('\nfunction renderPackBuilder', start);
+  const pack = app.slice(start, end);
+  assert.ok(pack.includes('item.shareable'));
+  const shareStart = app.indexOf('async function sharePack()');
+  const shareEnd = app.indexOf('\nfunction downloadText', shareStart);
+  const share = app.slice(shareStart, shareEnd);
+  assert.ok(share.includes('navigator.share'));
+  assert.ok(share.includes('text: pack'));
+  assert.equal(share.includes('navigator.clipboard'), false);
+  assert.ok(share.includes('AbortError'));
+  const renderStart = app.indexOf('function updatePackPreview()');
+  const renderEnd = app.indexOf('\nfunction selectSuggestedEntries', renderStart);
+  assert.ok(app.slice(renderStart, renderEnd).includes("$('share-pack').disabled = !pack"));
 });

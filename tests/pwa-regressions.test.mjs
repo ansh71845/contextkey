@@ -7,7 +7,7 @@ const read = (path) => readFileSync(new URL(path, root), 'utf8');
 
 test('service worker caches each successful navigation under its own request URL', () => {
   const sw = read('sw.js');
-  assert.match(sw, /cache\.put\(event\.request, copy\)/);
+  assert.match(sw, /await cache\.put\(event\.request, response\.clone\(\)\)/);
   assert.doesNotMatch(sw, /cache\.put\('\.\/index\.html', copy\)/);
   assert.match(sw, /caches\.match\(event\.request\).*caches\.match\('\.\/index\.html'\)/s);
 });
@@ -40,8 +40,10 @@ test('online requests revalidate assets before using the offline cache', () => {
   const sw = read('sw.js');
   const fetchHandler = sw.slice(sw.indexOf("self.addEventListener('fetch'"));
   assert.ok(fetchHandler.indexOf('fetch(event.request)') < fetchHandler.indexOf('caches.match(event.request)'));
+  assert.match(fetchHandler, /\.then\(async \(response\) =>/);
+  assert.match(fetchHandler, /await cache\.put\(event\.request, response\.clone\(\)\)/);
   assert.match(fetchHandler, /\.catch\(\(\) => caches\.match\(event\.request\)/);
-  assert.match(sw, /contextkey-shell-v11/);
+  assert.match(sw, /contextkey-shell-v12/);
 });
 
 test('app explicitly checks for service worker updates and refreshes after controller changes', () => {

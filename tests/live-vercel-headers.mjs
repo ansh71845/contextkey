@@ -79,7 +79,7 @@ const serviceWorker = await requestRoute('/sw.js', 200);
 verifyCommonHeaders(serviceWorker.response, '/sw.js');
 assert.equal(serviceWorker.response.headers.get('service-worker-allowed'), '/',
   '/sw.js must explicitly permit root scope');
-assert.match(serviceWorker.body, /contextkey-shell-v11/,
+assert.match(serviceWorker.body, /contextkey-shell-v12/,
   '/sw.js must serve the expected service-worker shell');
 
 const notFound = await requestRoute('/__contextkey_header_audit_404__', 404);

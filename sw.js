@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'contextkey-shell-v11';
+const CACHE_NAME = 'contextkey-shell-v12';
 const APP_FILES = [
   './',
   './index.html',
@@ -41,12 +41,14 @@ self.addEventListener('fetch', (event) => {
   // when the network is unavailable, so an installed PWA cannot pin old assets.
   event.respondWith(
     fetch(event.request)
-      .then((response) => {
+      .then(async (response) => {
         if (response && response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME)
-            .then((cache) => cache.put(event.request, copy))
-            .catch(() => {});
+          try {
+            const cache = await caches.open(CACHE_NAME);
+            await cache.put(event.request, response.clone());
+          } catch {
+            // Keep the successful network response even if offline caching fails.
+          }
         }
         return response;
       })

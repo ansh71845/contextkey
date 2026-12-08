@@ -2,7 +2,7 @@
 
 ## Product definition
 
-ContextKey is a local-first AI Context Wallet. It lets a person curate useful context in an encrypted browser vault, keep entries private by default, and prepare narrow, task-specific context packs for manual sharing.
+ContextKey is a local-first AI Context Wallet. It lets a person curate useful context in an encrypted browser vault, keep entries private by default, and prepare narrow, task-specific context packs for user-initiated sharing through the operating system.
 
 **Product promise:** Your context stays under your control. You choose what to store, what to share, and when.
 
@@ -16,7 +16,7 @@ ContextKey is not a chatbot, an automatic conversation collector, or a universal
 - [x] Context entries with categories, editing, searching, filtering, and deletion.
 - [x] Private-by-default entries and a separate share-ready permission.
 - [x] Empty-by-default task-specific context pack builder.
-- [x] Exact Markdown preview, character count, copy, and download.
+- [x] Exact Markdown preview, character count, copy, download, and Web Share API handoff to the device's app share sheet.
 - [x] Encrypted vault backup and verified restore flow.
 - [x] Portable contextkey-context JSON v1 export and import.
 - [x] Import validation, size limits, duplicate detection, conflict preview, and explicit item selection.
@@ -28,8 +28,8 @@ ContextKey is not a chatbot, an automatic conversation collector, or a universal
 ### Known limits
 
 - No automatic sync or cloud vault.
-- No provider account import or direct chatbot integration.
-- No MCP server or Android AppFunctions integration.
+- No provider account import, direct chatbot API integration, or automatic conversation-history import.
+- No hosted MCP server or Android AppFunctions integration yet. The Web Share handoff is an OS-level text share, not a provider-native connector.
 - No server-side permissions or access enforcement for third-party agents.
 - Portable JSON and Markdown packs are plaintext and must be reviewed before sharing.
 - The app has not had a professional security audit or broad independent user testing.
@@ -84,17 +84,18 @@ Only begin after a supported client use case and a threat model exist:
 - Show what was requested and what was returned.
 - Keep an understandable access history.
 - Test revocation, expired permissions, malformed requests, and data minimisation.
-- Evaluate MCP or Android AppFunctions only when the target platform and user eligibility support them.
+- Evaluate a remote MCP bridge only with explicit cloud opt-in, per-entry/per-request scopes, OAuth or equivalent user authentication, revocation, access history, and a design that does not automatically mirror the local vault. ChatGPT, Claude and Manus have different plan, client and server requirements.
+- Evaluate Android AppFunctions only when the target platform and user eligibility support them.
 
 A permission label in the UI is not technical enforcement. Do not describe permissions as enforced unless the integration itself checks them and the behaviour has been tested.
 
 ## Explicit non-goals until validation
 
 - No automatic collection of all chatbot conversations.
-- No central database or cloud sync in the current product.
+- No central database or cloud sync in the current product. Any future remote bridge must be separately opted into and revocable.
 - No accounts, subscriptions, advertising, or payments.
 - No generic chatbot feature.
-- No claim of universal AI-provider compatibility.
+- No claim of universal AI-provider compatibility. The system share sheet only hands text to installed apps that accept it.
 - No claim of professional security certification or legal compliance.
 
 ## Decision rule

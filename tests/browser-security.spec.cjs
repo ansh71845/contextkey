@@ -253,7 +253,46 @@ async function main() {
     await kdfRestoreContext.close();
     await kdfContext.close();
 
+    const noWebLocksContext = await browser.newContext(mobile);
+    await noWebLocksContext.addInitScript(() => {
+      Object.defineProperty(navigator, 'locks', { configurable: true, value: undefined });
+    });
+    const noWebLocksPage = await noWebLocksContext.newPage();
+    await noWebLocksPage.goto(BASE_URL);
+    await noWebLocksPage.locator('#new-pass').fill(PASS_A);
+    await noWebLocksPage.locator('#confirm-pass').fill(PASS_A);
+    await noWebLocksPage.locator('#create-vault').click();
+    await noWebLocksPage.locator('#gate-error').filter({
+      hasText: /cannot safely coordinate vault changes between tabs/
+    }).waitFor();
+    assert.equal(await noWebLocksPage.evaluate(() => localStorage.getItem('contextkey.encrypted.v1')), null,
+      'vault creation must not write when atomic cross-tab coordination is unavailable');
+    await noWebLocksContext.close();
+
+    const toastLockContext = await browser.newContext(mobile);
+    const toastLockPage = await toastLockContext.newPage();
+    await createVault(toastLockPage, PASS_A);
+    await toastLockPage.evaluate(() => showToast('Transient private-context message'));
+    await toastLockPage.locator('#lock-button').click();
+    await toastLockPage.locator('#gate').waitFor({ state: 'visible' });
+    assert.equal(await toastLockPage.locator('#toast').getAttribute('class'), 'toast',
+      'locking must hide a transient message that could contain private context');
+    assert.equal(await toastLockPage.locator('#toast').innerText(), '',
+      'locking must clear transient toast text');
+    await toastLockContext.close();
+
     const packContext = await browser.newContext({ ...mobile, acceptDownloads: true });
+    await packContext.addInitScript(() => {
+      window.__contextKeyShareCalls = [];
+      window.__cancelContextKeyShare = false;
+      Object.defineProperty(Navigator.prototype, 'share', {
+        configurable: true,
+        value: async function (payload) {
+          window.__contextKeyShareCalls.push(payload);
+          if (window.__cancelContextKeyShare) throw new DOMException('Share dismissed', 'AbortError');
+        }
+      });
+    });
     const packPage = await packContext.newPage();
     await createVault(packPage, PASS_A);
     await verifyDataIntegrityHelpers(packPage);
@@ -269,11 +308,23 @@ async function main() {
     await navigate(packPage, 'share');
 
     assert.equal(await packPage.locator('#pack-preview').inputValue(), '', 'context pack must start empty');
+    assert.equal(await packPage.locator('#share-pack').isDisabled(), true, 'sharing is disabled until an approved pack is selected');
     assert.equal(await packPage.locator('#pack-items [data-pack-id]').count(), 1, 'private entries must not appear in the picker');
     await packPage.locator('#pack-items [data-pack-id]').check();
     const preview = await packPage.locator('#pack-preview').inputValue();
     assert.match(preview, /Shareable sample/);
     assert.doesNotMatch(preview, /Private sample/);
+    assert.equal(await packPage.locator('#share-pack').isEnabled(), true, 'a selected approved pack can be handed to an installed app');
+    await packPage.locator('#share-pack').click();
+    const sharedPayload = await packPage.evaluate(() => window.__contextKeyShareCalls[0]);
+    assert.equal(sharedPayload.title, 'ContextKey context pack');
+    assert.match(sharedPayload.text, /Shareable sample/);
+    assert.doesNotMatch(sharedPayload.text, /Private sample/, 'private context must never enter the share-sheet payload');
+    await packPage.evaluate(() => { window.__cancelContextKeyShare = true; });
+    await packPage.locator('#share-pack').click();
+    await packPage.getByText('Share cancelled. Nothing was sent.').waitFor();
+    assert.match(await packPage.locator('#pack-preview').inputValue(), /Shareable sample/,
+      'cancelling the share sheet must not clear or mutate the current preview');
     assert.match(preview, /Purpose: General assistant/);
     assert.equal(await packPage.locator('#pack-length').innerText(), `${preview.length} characters`);
 
@@ -281,6 +332,8 @@ async function main() {
     assert.match(await packPage.locator('#pack-preview').inputValue(), /Purpose: Learning \/ study/);
     await packPage.locator('#clear-selection').click();
     assert.equal(await packPage.locator('#pack-preview').inputValue(), '');
+    assert.equal(await packPage.locator('#share-pack').isDisabled(), true,
+      'clearing selection must disable the share action');
     await packPage.locator('#select-suggested').click();
     assert.match(await packPage.locator('#pack-preview').inputValue(), /Shareable sample/);
 
