@@ -2,6 +2,7 @@
 
 const STORAGE_KEY = 'contextkey.encrypted.v1';
 const PBKDF2_ITERATIONS = 310000;
+const SUPPORTED_PBKDF2_ITERATIONS = Object.freeze([310000, 600000]);
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const $ = (id) => document.getElementById(id);
@@ -9,6 +10,7 @@ const $ = (id) => document.getElementById(id);
 let vault = null;
 let cryptoKey = null;
 let vaultSalt = null;
+let vaultIterations = null;
 let editingId = null;
 let selectedIds = new Set();
 let packInitialized = false;
@@ -58,7 +60,13 @@ function base64ToBytes(value) {
   for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
   return bytes;
 }
+function isSupportedPbkdf2Iterations(iterations) {
+  return Number.isSafeInteger(iterations) && SUPPORTED_PBKDF2_ITERATIONS.includes(iterations);
+}
 async function deriveKey(passphrase, salt, iterations = PBKDF2_ITERATIONS) {
+  if (!isSupportedPbkdf2Iterations(iterations)) {
+    throw new Error('This vault uses an unsupported PBKDF2 work factor.');
+  }
   const material = await crypto.subtle.importKey('raw', encoder.encode(passphrase), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
     { name: 'PBKDF2', salt, iterations, hash: 'SHA-256' },
@@ -68,7 +76,10 @@ async function deriveKey(passphrase, salt, iterations = PBKDF2_ITERATIONS) {
     ['encrypt', 'decrypt']
   );
 }
-async function encryptObject(value, key, salt) {
+async function encryptObject(value, key, salt, iterations = PBKDF2_ITERATIONS) {
+  if (!isSupportedPbkdf2Iterations(iterations)) {
+    throw new Error('This vault uses an unsupported PBKDF2 work factor.');
+  }
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const plain = encoder.encode(JSON.stringify(value));
   const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, plain);
@@ -76,7 +87,7 @@ async function encryptObject(value, key, salt) {
     format: 'contextkey-vault',
     version: 1,
     kdf: 'PBKDF2-SHA256',
-    iterations: PBKDF2_ITERATIONS,
+    iterations,
     cipher: 'AES-256-GCM',
     salt: bytesToBase64(salt),
     iv: bytesToBase64(iv),
@@ -87,7 +98,7 @@ async function encryptObject(value, key, salt) {
 function decodeVaultEnvelope(envelope) {
   if (!envelope || typeof envelope !== 'object' || Array.isArray(envelope) ||
       envelope.format !== 'contextkey-vault' || envelope.version !== 1 ||
-      envelope.kdf !== 'PBKDF2-SHA256' || envelope.iterations !== PBKDF2_ITERATIONS ||
+      envelope.kdf !== 'PBKDF2-SHA256' || !isSupportedPbkdf2Iterations(envelope.iterations) ||
       envelope.cipher !== 'AES-256-GCM' ||
       typeof envelope.salt !== 'string' || typeof envelope.iv !== 'string' || typeof envelope.data !== 'string') {
     throw new Error('This backup uses an unsupported or invalid encryption format.');
@@ -107,7 +118,7 @@ function decodeVaultEnvelope(envelope) {
       bytesToBase64(data) !== envelope.data) {
     throw new Error('This backup has invalid encryption data or exceeds the supported size.');
   }
-  return { salt, iv, data };
+  return { salt, iv, data, iterations: envelope.iterations };
 }
 function validateBackupVault(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value) ||
@@ -185,8 +196,8 @@ function normalizeStoredVault(value) {
   return { version: 1, items };
 }
 async function decryptVaultEnvelope(envelope, passphrase, validateVault) {
-  const { salt, iv, data } = decodeVaultEnvelope(envelope);
-  const key = await deriveKey(passphrase, salt, envelope.iterations);
+  const { salt, iv, data, iterations } = decodeVaultEnvelope(envelope);
+  const key = await deriveKey(passphrase, salt, iterations);
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, data);
   let parsed;
   try {
@@ -198,7 +209,7 @@ async function decryptVaultEnvelope(envelope, passphrase, validateVault) {
     throw new Error('Vault validation mode is required. No vault data was changed.');
   }
   const restoredVault = validateVault(parsed);
-  return { vault: restoredVault, key, salt };
+  return { vault: restoredVault, key, salt, iterations };
 }
 async function withVaultStorageLock(operation) {
   if (navigator.locks && typeof navigator.locks.request === 'function') {
@@ -207,10 +218,14 @@ async function withVaultStorageLock(operation) {
   return operation();
 }
 
-async function persistVault(nextVault = vault, key = cryptoKey, salt = vaultSalt) {
+async function persistVault(nextVault = vault, key = cryptoKey, salt = vaultSalt, iterations) {
   if (!nextVault || !key || !salt) throw new Error('The vault is not ready to save.');
+  const targetIterations = iterations ?? (vault === null ? PBKDF2_ITERATIONS : vaultIterations);
+  if (!isSupportedPbkdf2Iterations(targetIterations)) {
+    throw new Error('The active vault encryption settings are unavailable. Unlock the vault again before saving.');
+  }
   const expectedSnapshot = vaultStorageSnapshot;
-  const encrypted = await encryptObject(nextVault, key, salt);
+  const encrypted = await encryptObject(nextVault, key, salt, targetIterations);
   const serialized = JSON.stringify(encrypted);
   try {
     await withVaultStorageLock(() => {
@@ -223,6 +238,7 @@ async function persistVault(nextVault = vault, key = cryptoKey, salt = vaultSalt
       localStorage.setItem(STORAGE_KEY, serialized);
     });
     vaultStorageSnapshot = serialized;
+    vaultIterations = targetIterations;
   } catch (error) {
     if (error?.name === 'VaultConflictError') throw error;
     const failure = new Error('Browser storage could not save this change. Check available device storage and try again.');
@@ -293,8 +309,9 @@ async function createVault() {
     const nextSalt = crypto.getRandomValues(new Uint8Array(16));
     const nextKey = await deriveKey(pass, nextSalt);
     const nextVault = { version: 1, items: [] };
-    await persistVault(nextVault, nextKey, nextSalt);
+    await persistVault(nextVault, nextKey, nextSalt, PBKDF2_ITERATIONS);
     vaultSalt = nextSalt;
+    vaultIterations = PBKDF2_ITERATIONS;
     cryptoKey = nextKey;
     vault = nextVault;
     $('new-pass').value = '';
@@ -328,6 +345,7 @@ async function unlockVault() {
     if (lockRequested) throw new Error(lockAfterSaveError || 'A lock was requested from another tab. Unlock again to continue.');
     vaultStorageSnapshot = storedSnapshot;
     vaultSalt = unlocked.salt;
+    vaultIterations = unlocked.iterations;
     cryptoKey = unlocked.key;
     vault = unlocked.vault;
     $('unlock-pass').value = '';
@@ -336,6 +354,7 @@ async function unlockVault() {
     cryptoKey = null;
     vault = null;
     vaultSalt = null;
+    vaultIterations = null;
     vaultStorageSnapshot = null;
     $('unlock-pass').value = '';
     const message = error.name === 'OperationError'
@@ -357,6 +376,7 @@ function clearSession() {
   vault = null;
   cryptoKey = null;
   vaultSalt = null;
+  vaultIterations = null;
   editingId = null;
   selectedIds.clear();
   packInitialized = false;
