@@ -31,19 +31,18 @@ test('secondary GitHub Pages origin warns about separate browser vault storage',
 });
 
 test('vault envelopes use bounded versioned PBKDF2 iterations and preserve the active work factor', () => {
-  assert.match(app, /PBKDF2_ITERATIONS = 310000/);
-  assert.match(app, /SUPPORTED_PBKDF2_ITERATIONS = Object\\.freeze\\(\\[310000, 600000\\]\\)/);
-  assert.match(app, /function isSupportedPbkdf2Iterations\\(iterations\\)/);
-  assert.match(app, /!isSupportedPbkdf2Iterations\\(envelope\\.iterations\\)/);
-  assert.match(app, /iterations: envelope\\.iterations/);
-  assert.match(app, /iterations = PBKDF2_ITERATIONS/);
-  assert.match(app, /let vaultIterations = null/);
-  assert.match(app, /vaultIterations = unlocked\\.iterations/);
-  assert.match(app, /vaultIterations = targetIterations/);
-  assert.match(app, /PBKDF2-SHA256/);
-  assert.match(app, /AES-256-GCM/);
+  assert.ok(app.includes('PBKDF2_ITERATIONS = 310000'));
+  assert.ok(app.includes('SUPPORTED_PBKDF2_ITERATIONS = Object.freeze([310000, 600000])'));
+  assert.ok(app.includes('function isSupportedPbkdf2Iterations(iterations)'));
+  assert.ok(app.includes('!isSupportedPbkdf2Iterations(envelope.iterations)'));
+  assert.ok(app.includes('iterations: envelope.iterations'));
+  assert.ok(app.includes('iterations = PBKDF2_ITERATIONS'));
+  assert.ok(app.includes('let vaultIterations = null'));
+  assert.ok(app.includes('vaultIterations = unlocked.iterations'));
+  assert.ok(app.includes('vaultIterations = targetIterations'));
+  assert.ok(app.includes('PBKDF2-SHA256'));
+  assert.ok(app.includes('AES-256-GCM'));
 });
-
 test('vault envelopes validate salt, IV, and ciphertext lengths before decrypting', () => {
   assert.match(app, /salt\.length !== 16/);
   assert.match(app, /iv\.length !== 12/);
