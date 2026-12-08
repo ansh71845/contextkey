@@ -27,11 +27,11 @@ async function addEntry(page, title, content, shareable) {
   await navigate(page, 'library');
   await page.locator('#item-name').fill(title);
   await page.locator('#item-content').fill(content);
-  assert.equal(await page.locator('#content-count').innerText(), `${content.length} / 1,400`);
+  assert.equal(await page.locator('#content-count').innerText(), `${content.length} / 50,000`);
   if (shareable) await page.locator('.share-toggle').click();
   await page.locator('#item-form').locator('button[type="submit"]').click();
   await page.getByText(title, { exact: true }).waitFor();
-  assert.equal(await page.locator('#content-count').innerText(), '0 / 1,400');
+  assert.equal(await page.locator('#content-count').innerText(), '0 / 50,000');
 }
 
 async function verifyDataIntegrityHelpers(page) {
