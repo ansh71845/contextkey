@@ -212,10 +212,13 @@ async function decryptVaultEnvelope(envelope, passphrase, validateVault) {
   return { vault: restoredVault, key, salt, iterations };
 }
 async function withVaultStorageLock(operation) {
-  if (navigator.locks && typeof navigator.locks.request === 'function') {
-    return navigator.locks.request(VAULT_STORAGE_LOCK, { mode: 'exclusive' }, operation);
+  if (typeof navigator === 'undefined' || !navigator.locks ||
+      typeof navigator.locks.request !== 'function') {
+    const error = new Error('This browser cannot safely coordinate vault changes between tabs. Update to a current browser before creating, restoring, or changing vault data.');
+    error.name = 'SafeStorageLockUnavailableError';
+    throw error;
   }
-  return operation();
+  return navigator.locks.request(VAULT_STORAGE_LOCK, { mode: 'exclusive' }, operation);
 }
 
 async function persistVault(nextVault = vault, key = cryptoKey, salt = vaultSalt, iterations) {
@@ -240,7 +243,7 @@ async function persistVault(nextVault = vault, key = cryptoKey, salt = vaultSalt
     vaultStorageSnapshot = serialized;
     vaultIterations = targetIterations;
   } catch (error) {
-    if (error?.name === 'VaultConflictError') throw error;
+    if (error?.name === 'VaultConflictError' || error?.name === 'SafeStorageLockUnavailableError') throw error;
     const failure = new Error('Browser storage could not save this change. Check available device storage and try again.');
     failure.name = error?.name || 'StorageError';
     throw failure;
@@ -251,7 +254,18 @@ function showToast(message) {
   toast.textContent = message;
   toast.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove('show'), 2800);
+  toastTimer = setTimeout(() => {
+    toast.classList.remove('show');
+    toastTimer = null;
+  }, 2800);
+}
+function clearToast() {
+  clearTimeout(toastTimer);
+  toastTimer = null;
+  const toast = $('toast');
+  if (!toast) return;
+  toast.classList.remove('show');
+  toast.textContent = '';
 }
 function showGate(mode, error = '') {
   closeMobileMenu();
@@ -291,6 +305,7 @@ function setButtonBusy(button, busy, busyText = 'Working…') {
   }
 }
 function storageErrorMessage(error, fallback) {
+  if (error?.name === 'SafeStorageLockUnavailableError') return error.message || fallback;
   if (error && /QuotaExceededError|NS_ERROR_DOM_QUOTA_REACHED/.test(error.name || '')) {
     return 'This device is low on browser storage. Free up space and try again.';
   }
@@ -368,6 +383,7 @@ async function unlockVault() {
   }
 }
 function clearSession() {
+  clearToast();
   sessionGeneration += 1;
   vaultStorageSnapshot = null;
   lockRequested = false;
@@ -394,6 +410,7 @@ function clearSession() {
   if ($('pack-selected-count')) $('pack-selected-count').textContent = '0 selected';
   if ($('empty-library')) $('empty-library').classList.remove('visible');
   if ($('empty-pack')) $('empty-pack').classList.remove('visible');
+  if ($('share-pack')) $('share-pack').disabled = true;
   if ($('copy-pack')) $('copy-pack').disabled = true;
   if ($('download-pack')) $('download-pack').disabled = true;
   if ($('item-form')) $('item-form').reset();
@@ -689,6 +706,7 @@ function updatePackPreview() {
   const pack = makePack();
   const shareableCount = vault.items.filter((item) => item.shareable).length;
   $('pack-preview').value = pack;
+  $('share-pack').disabled = !pack;
   $('copy-pack').disabled = !pack;
   $('download-pack').disabled = !pack;
   $('pack-selected-count').textContent = `${selectedIds.size} selected`;
@@ -718,6 +736,24 @@ async function copyPack() {
     $('pack-preview').focus();
     $('pack-preview').select();
     showToast('The preview is selected. Use your device copy command.');
+  }
+}
+async function sharePack() {
+  const pack = $('pack-preview').value;
+  if (!pack) return;
+  if (typeof navigator.share !== 'function') {
+    showToast('System sharing is unavailable in this browser. Use Copy or Download instead.');
+    return;
+  }
+  try {
+    await navigator.share({ title: 'ContextKey context pack', text: pack });
+    showToast('Text handed to the selected app. Check its draft before sending.');
+  } catch (error) {
+    if (error?.name === 'AbortError') {
+      showToast('Share cancelled. Nothing was sent.');
+      return;
+    }
+    showToast('Could not open the system share menu. Use Copy or Download instead.');
   }
 }
 function downloadText(filename, content, type = 'text/markdown;charset=utf-8') {
@@ -1348,6 +1384,7 @@ function init() {
   $('pack-purpose').addEventListener('change', updatePackPreview);
   $('select-suggested').addEventListener('click', selectSuggestedEntries);
   $('clear-selection').addEventListener('click', clearPackSelection);
+  $('share-pack').addEventListener('click', sharePack);
   $('copy-pack').addEventListener('click', copyPack);
   $('download-pack').addEventListener('click', downloadPack);
   $('backup-button').addEventListener('click', downloadEncryptedBackup);
