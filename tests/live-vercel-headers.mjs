@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 const configuredUrl = process.env.CONTEXTKEY_PREVIEW_URL;
-assert.ok(configuredUrl, 'CONTEXKTKEY_PREVIEW_URL must point to the Vercel branch preview');
+assert.ok(configuredUrl, 'CONTEXTKEY_PREVIEW_URL must point to the Vercel branch preview');
 
 const baseUrl = new URL(configuredUrl);
 assert.equal(baseUrl.protocol, 'https:', 'the preview must use HTTPS');
