@@ -58,6 +58,11 @@ jobs:
         env:
           CONTEXTKEY_PREVIEW_URL: https://contextkey-security-preview-git-kdf-envelope-c-fd0cbb-ansh-0328.vercel.app
         run: node tests/live-vercel-headers.mjs
+      - name: Verify live Vercel response headers for mobile share integration
+        if: github.event_name == 'pull_request' && github.head_ref == 'mobile-share-storage-hardening'
+        env:
+          CONTEXTKEY_PREVIEW_URL: https://contextkey-security-preview-git-mobile-share-s-cbc1a1-ansh-0328.vercel.app
+        run: node tests/live-vercel-headers.mjs
       - name: Stop static test server
         if: always()
         run: |
