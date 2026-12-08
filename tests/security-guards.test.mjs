@@ -7,6 +7,7 @@ const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
+const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
 
 function relativeLuminance(hex) {
   const channels = hex.replace('#', '').match(/.{2}/g).map((part) => parseInt(part, 16) / 255);
@@ -406,4 +407,44 @@ test('backup restore rejects storage changes that occur during asynchronous veri
   assert.match(restore, /localStorage\.getItem\(STORAGE_KEY\) !== restoreExpectedStorageSnapshot/);
   assert.match(restore, /conflict\.name = 'VaultConflictError'/);
   assert.match(restore, /lockVault\('unlock', false, error\.message\)/);
+});
+
+test('Vercel response headers cover every route without conflicting service-worker cache rules', () => {
+  const swIndex = vercel.headers.findIndex((rule) => rule.source === '/sw.js');
+  const globalIndex = vercel.headers.findIndex((rule) => rule.source === '/(.*)');
+  assert.ok(swIndex >= 0, 'the service worker needs an explicit scope header');
+  assert.ok(globalIndex > swIndex, 'the specific service-worker rule must precede the final catch-all');
+  assert.equal(globalIndex, vercel.headers.length - 1, 'the catch-all rule must be last');
+
+  const swHeaders = new Map(vercel.headers[swIndex].headers.map(({ key, value }) => [key.toLowerCase(), value]));
+  assert.equal(swHeaders.get('service-worker-allowed'), '/');
+  assert.equal(swHeaders.has('cache-control'), false,
+    'avoid duplicate Cache-Control rules for the service worker');
+
+  const globalHeaders = new Map(vercel.headers[globalIndex].headers.map(({ key, value }) => [key.toLowerCase(), value]));
+  assert.equal(globalHeaders.get('cache-control'), 'public, max-age=0, must-revalidate');
+  assert.equal(globalHeaders.get('x-content-type-options'), 'nosniff');
+  assert.equal(globalHeaders.get('x-frame-options'), 'DENY');
+  assert.equal(globalHeaders.get('referrer-policy'), 'no-referrer');
+  assert.equal(globalHeaders.get('strict-transport-security'), 'max-age=31536000');
+  assert.doesNotMatch(globalHeaders.get('strict-transport-security'), /includeSubDomains/i);
+  assert.equal(globalHeaders.get('permissions-policy'),
+    'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+
+  const policy = globalHeaders.get('content-security-policy');
+  assert.ok(policy, 'Vercel must send a Content-Security-Policy response header');
+  for (const directive of [
+    "default-src 'self'", "script-src 'self'", "style-src 'self'",
+    "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'none'"
+  ]) assert.ok(policy.includes(directive), 'missing CSP directive: ' + directive);
+  assert.doesNotMatch(policy, /unsafe-inline|unsafe-eval/);
+
+  for (const page of ['index.html', 'privacy.html', 'terms.html', '404.html']) {
+    const source = readFileSync(new URL('../' + page, import.meta.url), 'utf8');
+    const metaPolicy = source.match(/<meta http-equiv="Content-Security-Policy" content="([^"]+)">/);
+    assert.ok(metaPolicy, page + ' must have a static-host CSP meta policy');
+    assert.match(metaPolicy[1], /default-src 'self'/);
+    assert.match(metaPolicy[1], /object-src 'none'/);
+    assert.doesNotMatch(metaPolicy[1], /unsafe-inline|unsafe-eval/);
+  }
 });

@@ -28,6 +28,7 @@ jobs:
           node --check app.js
           node --check sw.js
           node --check legal.js
+          node --check tests/live-vercel-headers.mjs
       - name: Run static security regression guards
         run: node --test tests/*.test.mjs
       - name: Install Playwright
@@ -47,6 +48,11 @@ jobs:
           exit 1
       - name: Run browser security regression
         run: node tests/browser-security.spec.cjs
+      - name: Verify live Vercel response headers
+        if: github.head_ref == 'security-response-headers-safe'
+        env:
+          CONTEXTKEY_PREVIEW_URL: https://contextkey-security-preview-git-security-respo-343457-ansh-0328.vercel.app
+        run: node tests/live-vercel-headers.mjs
       - name: Stop static test server
         if: always()
         run: |
