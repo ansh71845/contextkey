@@ -22,6 +22,16 @@ function contrastRatio(foreground, background) {
   return (values[0] + 0.05) / (values[1] + 0.05);
 }
 
+test('returning users have a visible encrypted-vault restore path on first setup', () => {
+  assert.match(html, /id="returning-user-restore"/);
+  assert.match(html, /Restore my existing vault/);
+  assert.match(html, /Your passphrase is not an online account login/);
+  assert.match(html, /stored separately by each browser and website address/);
+  assert.match(css, /\.returning-user-panel\s*\{/);
+  assert.match(app, /showGate\(existing \? 'unlock' : 'setup'\)/);
+  assert.match(app, /localStorage\.getItem\(STORAGE_KEY\)/);
+});
+
 test('secondary GitHub Pages origin warns about separate browser vault storage', () => {
   assert.match(html, /id="origin-notice"/);
   assert.match(html, /separate browser storage from the primary Vercel app/);
