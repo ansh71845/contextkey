@@ -185,7 +185,7 @@ test('entry editor exposes a live character count and imported vaults have a bou
   assert.match(html, /id="pack-task"/);
   assert.match(app, /MAX_ENTRY_CONTENT_CHARS = 50000/);
   assert.match(app, /MAX_VAULT_PLAINTEXT_BYTES = 1200000/);
-  assert.match(app, /Task objective: \\${taskObjective}/);
+  assert.match(app, /Task objective: \${taskObjective}/);
   assert.match(app, /pack-task.*addEventListener/);
   assert.match(app, /function updateContentCount\(\)/);
   assert.match(app, /value\.items\.length > 500/);
