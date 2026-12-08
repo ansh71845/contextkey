@@ -51,11 +51,18 @@ test('app explicitly checks for service worker updates and refreshes after contr
   assert.match(app, /serviceWorker\.addEventListener\('controllerchange'/);
 });
 
-test('Vercel does not retain stale app or service worker responses', () => {
+test('Vercel revalidates app and service-worker responses without overlapping cache rules', () => {
   const config = JSON.parse(read('vercel.json'));
-  const swHeaders = config.headers.find((entry) => entry.source === '/sw.js')?.headers || [];
-  const appHeaders = config.headers.find((entry) => entry.source === '/(.*)')?.headers || [];
-  assert.ok(swHeaders.some((header) => header.key === 'Cache-Control' && /no-store/.test(header.value)));
-  assert.ok(swHeaders.some((header) => header.key === 'Service-Worker-Allowed' && header.value === '/'));
-  assert.ok(appHeaders.some((header) => header.key === 'Cache-Control' && /must-revalidate/.test(header.value)));
+  const swRule = config.headers.find((entry) => entry.source === '/sw.js');
+  const appRule = config.headers.find((entry) => entry.source === '/(.*)');
+  assert.ok(swRule, 'service worker must have an explicit scope rule');
+  assert.ok(appRule, 'all routes must receive a cache policy');
+  assert.ok(config.headers.indexOf(swRule) < config.headers.indexOf(appRule),
+    'the specific service-worker rule must precede the catch-all');
+  assert.ok(swRule.headers.some((header) => header.key === 'Service-Worker-Allowed' && header.value === '/'));
+  assert.equal(swRule.headers.some((header) => header.key.toLowerCase() === 'cache-control'), false,
+    'service-worker and catch-all rules must not define conflicting Cache-Control values');
+  assert.ok(appRule.headers.some((header) => header.key === 'Cache-Control' &&
+    /max-age=0/.test(header.value) && /must-revalidate/.test(header.value)),
+  'all routes, including sw.js, must revalidate before reuse');
 });
