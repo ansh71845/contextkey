@@ -30,11 +30,18 @@ test('secondary GitHub Pages origin warns about separate browser vault storage',
   assert.match(css, /\.origin-notice\s*\{/);
 });
 
-test('vault envelopes use the supported PBKDF2 and AES-GCM format', () => {
+test('vault envelopes use bounded versioned PBKDF2 iterations and preserve the active work factor', () => {
   assert.match(app, /PBKDF2_ITERATIONS = 310000/);
+  assert.match(app, /SUPPORTED_PBKDF2_ITERATIONS = Object\\.freeze\\(\\[310000, 600000\\]\\)/);
+  assert.match(app, /function isSupportedPbkdf2Iterations\\(iterations\\)/);
+  assert.match(app, /!isSupportedPbkdf2Iterations\\(envelope\\.iterations\\)/);
+  assert.match(app, /iterations: envelope\\.iterations/);
+  assert.match(app, /iterations = PBKDF2_ITERATIONS/);
+  assert.match(app, /let vaultIterations = null/);
+  assert.match(app, /vaultIterations = unlocked\\.iterations/);
+  assert.match(app, /vaultIterations = targetIterations/);
   assert.match(app, /PBKDF2-SHA256/);
   assert.match(app, /AES-256-GCM/);
-  assert.match(app, /envelope\.iterations !== PBKDF2_ITERATIONS/);
 });
 
 test('vault envelopes validate salt, IV, and ciphertext lengths before decrypting', () => {
@@ -69,7 +76,7 @@ test('locking removes decrypted DOM content and clears local editing state', () 
 
 test('saves encrypt the proposed vault before committing it to in-memory state', () => {
   assert.match(app, /async function persistVault\(nextVault = vault/);
-  assert.match(app, /const encrypted = await encryptObject\(nextVault, key, salt\)/);
+  assert.match(app, /const encrypted = await encryptObject\(nextVault, key, salt, targetIterations\)/);
   assert.match(app, /localStorage\.setItem\(STORAGE_KEY, serialized\)/);
   const saveStart = app.indexOf('async function handleItemSubmit');
   const saveEnd = app.indexOf('\nfunction editItem', saveStart);
