@@ -200,6 +200,7 @@ async function main() {
     // Exercise the actual encrypted-backup download and restore UI with a
     // synthetic 600,000-iteration vault. This catches metadata/key mismatches
     // across the portable backup boundary, not just in localStorage saves.
+    await navigate(kdfPage, 'overview');
     const [kdfBackupDownload] = await Promise.all([
       kdfPage.waitForEvent('download'),
       kdfPage.locator('#backup-button').click()
