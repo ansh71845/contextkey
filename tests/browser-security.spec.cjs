@@ -136,7 +136,7 @@ async function main() {
   const browser = await chromium.launch({ headless: true });
   try {
     const mobile = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
-    const kdfContext = await browser.newContext(mobile);
+    const kdfContext = await browser.newContext({ ...mobile, acceptDownloads: true });
     const kdfPage = await kdfContext.newPage();
     await createVault(kdfPage, PASS_A);
     assert.equal(await kdfPage.evaluate(() =>
@@ -196,6 +196,60 @@ async function main() {
     });
     assert.equal(unsupportedIterationsRejected, true,
       'unsupported iteration counts must be rejected before unbounded PBKDF2 work is started');
+
+    // Exercise the actual encrypted-backup download and restore UI with a
+    // synthetic 600,000-iteration vault. This catches metadata/key mismatches
+    // across the portable backup boundary, not just in localStorage saves.
+    const [kdfBackupDownload] = await Promise.all([
+      kdfPage.waitForEvent('download'),
+      kdfPage.locator('#backup-button').click()
+    ]);
+    const kdfBackupPath = await kdfBackupDownload.path();
+    assert.ok(kdfBackupPath, 'encrypted backup download should produce a readable test artifact');
+    const kdfBackupBuffer = fs.readFileSync(kdfBackupPath);
+    const kdfBackupEnvelope = JSON.parse(kdfBackupBuffer.toString('utf8'));
+    assert.equal(kdfBackupEnvelope.iterations, 600000,
+      'encrypted backup export must preserve the vault KDF work factor');
+
+    const kdfRestoreContext = await browser.newContext(mobile);
+    const kdfRestorePage = await kdfRestoreContext.newPage();
+    await kdfRestorePage.goto(BASE_URL);
+    await kdfRestorePage.locator('#restore-file').setInputFiles({
+      name: kdfBackupDownload.suggestedFilename(),
+      mimeType: 'application/json',
+      buffer: kdfBackupBuffer
+    });
+    await kdfRestorePage.locator('#restore-dialog').waitFor({ state: 'visible' });
+    await kdfRestorePage.locator('#restore-passphrase').fill(PASS_A);
+    await kdfRestorePage.locator('#verify-backup').click();
+    await kdfRestorePage.getByRole('heading', { name: 'Backup verified' }).waitFor();
+    await kdfRestorePage.locator('#confirm-restore').click();
+    await kdfRestorePage.locator('#gate').waitFor({ state: 'visible' });
+    await kdfRestorePage.locator('#unlock-pass').fill(PASS_A);
+    await kdfRestorePage.locator('#unlock-vault').click();
+    await kdfRestorePage.locator('#app').waitFor({ state: 'visible' });
+    const restoredKdfState = await kdfRestorePage.evaluate(async (passphrase) => {
+      const envelope = JSON.parse(localStorage.getItem('contextkey.encrypted.v1'));
+      const decrypted = await decryptVaultEnvelope(envelope, passphrase, normalizeStoredVault);
+      return {
+        iterations: envelope.iterations,
+        unlockedIterations: decrypted.iterations,
+        titles: decrypted.vault.items.map((item) => item.title)
+      };
+    }, PASS_A);
+    assert.equal(restoredKdfState.iterations, 600000,
+      'restoring a 600,000-iteration backup must preserve its envelope metadata');
+    assert.equal(restoredKdfState.unlockedIterations, 600000,
+      'restored backup must be decryptable using its original PBKDF2 work factor');
+    assert.ok(restoredKdfState.titles.includes('Synthetic KDF fixture'));
+    assert.ok(restoredKdfState.titles.includes('KDF iteration-preserving save'));
+    await addEntry(kdfRestorePage, 'Post-restore KDF save', 'Writes after restore must use the restored key derivation parameters.', false);
+    const postRestoreIterations = await kdfRestorePage.evaluate(() =>
+      JSON.parse(localStorage.getItem('contextkey.encrypted.v1')).iterations
+    );
+    assert.equal(postRestoreIterations, 600000,
+      'subsequent saves after restoring a 600,000-iteration backup must not silently revert metadata');
+    await kdfRestoreContext.close();
     await kdfContext.close();
 
     const packContext = await browser.newContext({ ...mobile, acceptDownloads: true });
