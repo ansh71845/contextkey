@@ -135,10 +135,35 @@ async function verifyDataIntegrityHelpers(page) {
 async function main() {
   const browser = await chromium.launch({ headless: true });
   try {
+    const firstVisitContext = await browser.newContext();
+    const firstVisitPage = await firstVisitContext.newPage();
+    await firstVisitPage.goto(BASE_URL);
+    await firstVisitPage.locator('#setup-fields').waitFor({ state: 'visible' });
+    assert.equal(await firstVisitPage.locator('#unlock-fields').isVisible(), false,
+      'a fresh browser should not offer unlock for a vault that is not stored locally');
+    assert.equal(await firstVisitPage.locator('#returning-user-restore').innerText(), 'Restore my existing vault',
+      'fresh setup must show a clear returning-user restore path');
+    const restoreChooser = firstVisitPage.waitForEvent('filechooser');
+    await firstVisitPage.locator('#returning-user-restore').click();
+    const chooser = await restoreChooser;
+    assert.equal(chooser.isMultiple(), false, 'vault restore should accept one encrypted backup at a time');
+    await firstVisitContext.close();
     const mobile = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
     const kdfContext = await browser.newContext({ ...mobile, acceptDownloads: true });
     const kdfPage = await kdfContext.newPage();
     await createVault(kdfPage, PASS_A);
+    await kdfPage.reload();
+    await kdfPage.locator('#unlock-fields').waitFor({ state: 'visible' });
+    assert.equal(await kdfPage.locator('#setup-fields').isVisible(), false,
+      'returning users with a same-origin vault must be shown the unlock flow');
+    await kdfPage.locator('#unlock-pass').fill(PASS_A);
+    await kdfPage.locator('#unlock-vault').click();
+    await kdfPage.locator('#app').waitFor({ state: 'visible' });
+    await kdfPage.locator('#lock-button').click();
+    await kdfPage.locator('#unlock-fields').waitFor({ state: 'visible' });
+    await kdfPage.locator('#unlock-pass').fill(PASS_A);
+    await kdfPage.locator('#unlock-vault').click();
+    await kdfPage.locator('#app').waitFor({ state: 'visible' });
     assert.equal(await kdfPage.evaluate(() =>
       JSON.parse(localStorage.getItem('contextkey.encrypted.v1')).iterations
     ), 310000, 'new vaults must retain the current tested default until device benchmarking approves a change');
