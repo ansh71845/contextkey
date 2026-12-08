@@ -27,7 +27,10 @@ async function addEntry(page, title, content, shareable) {
   await navigate(page, 'library');
   await page.locator('#item-name').fill(title);
   await page.locator('#item-content').fill(content);
-  assert.equal(await page.locator('#content-count').innerText(), `${content.length.toLocaleString('en-US')} / 50,000`);
+  const countText = await page.locator('#content-count').innerText();
+  assert.equal(countText.split('/')[0].replace(/\D/g, ''), String(content.length),
+    'the live character count must match the entered content regardless of locale formatting');
+  assert.match(countText, /\/\s*50,000$/, 'the live counter must show the 50,000-character limit');
   if (shareable) await page.locator('.share-toggle').click();
   await page.locator('#item-form').locator('button[type="submit"]').click();
   await page.getByText(title, { exact: true }).waitFor();
