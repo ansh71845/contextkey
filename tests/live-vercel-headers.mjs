@@ -5,7 +5,7 @@ assert.ok(configuredUrl, 'CONTEXTKEY_PREVIEW_URL must point to the Vercel branch
 
 const baseUrl = new URL(configuredUrl);
 assert.equal(baseUrl.protocol, 'https:', 'the preview must use HTTPS');
-assert.match(baseUrl.hostname, /\\.vercel\\.app$/i, 'the preview URL must be a Vercel host');
+assert.ok(baseUrl.hostname.toLowerCase().endsWith('.vercel.app'), 'the preview URL must be a Vercel host');
 assert.equal(baseUrl.pathname, '/', 'the preview URL must be an origin, not a nested path');
 
 const pause = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
