@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: ["main"]
   push:
-    branches: ["security-hardening", "release-hardening"]
+    branches: ["main", "security-hardening", "release-hardening"]
 
 permissions:
   contents: read
@@ -49,9 +49,9 @@ jobs:
       - name: Run browser security regression
         run: node tests/browser-security.spec.cjs
       - name: Verify live Vercel response headers
-        if: github.head_ref == 'security-response-headers-safe'
+        if: github.event_name == 'pull_request' && github.head_ref == 'security-response-headers-rebased'
         env:
-          CONTEXTKEY_PREVIEW_URL: https://contextkey-security-preview-git-security-respo-343457-ansh-0328.vercel.app
+          CONTEXTKEY_PREVIEW_URL: https://contextkey-security-preview-git-security-respo-33c64a-ansh-0328.vercel.app
         run: node tests/live-vercel-headers.mjs
       - name: Stop static test server
         if: always()
