@@ -14,7 +14,7 @@
 
 ## What ContextKey does
 
-ContextKey keeps useful personal context in one place and lets you choose which entries to include in a context pack. It is not another chatbot and it does not connect to any AI provider.
+ContextKey keeps useful personal context in one place and lets you choose which entries to include in a context pack. It is not a chatbot and does not connect to provider APIs. On supported devices, it can hand a reviewed context pack to another installed app through the operating system's share sheet.
 
 ## What works in this MVP
 
@@ -24,7 +24,8 @@ ContextKey keeps useful personal context in one place and lets you choose which 
 - Keep each new entry private by default.
 - Select only approved entries for a task-specific context pack. Packs start empty; nothing is included until you select it.
 - Optionally add purpose-based suggestions, then review and clear selections before exporting.
-- Preview the exact Markdown and character count before copying or downloading it.
+- Preview the exact Markdown and character count before sharing, copying or downloading it.
+- Use the browser's Web Share API to hand the selected pack to the device's app share sheet without a clipboard step. Only selected, share-ready entries are included. The recipient app may open a draft that you must review and send yourself.
 - Export a versioned ContextKey JSON file (v1) for manual portability. Share-ready entries are included by default; private entries require an explicit opt-in.
 - Preview JSON imports, select individual entries, detect duplicates and ID conflicts, and add imported entries without overwriting existing ones. Imported entries are encrypted when saved to the vault.
 - Import Markdown (`.md`/`.markdown`) and plain-text (`.txt`) notes locally. Review and edit extracted sections, select entries, and import them as private by default.
@@ -40,7 +41,7 @@ The encryption API requires a secure browser origin. The simplest free route is 
 2. Create your vault using a strong passphrase that you can remember. There is no password-reset service.
 3. Add a few non-sensitive sample entries. Keep private entries marked private.
 4. In **Context pack**, select only the approved entries needed for that task. The pack starts empty; **Add suggested** is optional and does not export anything.
-5. Review the exact Markdown preview and character count before copying or downloading it.
+5. Review the exact Markdown preview and character count, then choose **Share to an app** to open Android's share sheet. Choose an assistant if it appears; check its draft before sending. Copy and Download remain available as fallbacks.
 6. Optionally choose **Add to Home screen** from Chrome's menu.
 
 To inspect the source, browse this repository. Do not put your personal context, exported packs, or `.ckvault` backups in the repository.
@@ -48,6 +49,12 @@ To inspect the source, browse this repository. Do not put your personal context,
 ## Where your data lives
 
 Vercel and GitHub Pages host the public app files, not your vault. The app does not send your entries to either host or to a ContextKey application server. The encrypted vault is saved in the browser storage for the exact site origin you use. The Vercel and GitHub Pages hostnames have separate storage, even in the same browser; use an encrypted backup and restore when moving between them. Each hosting provider may process technical web-request metadata under its own privacy documentation. 'Local-first' means your vault content is not uploaded by this app, not that the hosting visit is invisible.
+
+## AI app handoff
+
+**Share to an app** uses the browser's Web Share API. On Android, this opens the system share sheet; choose ChatGPT, Claude, Manus or another installed recipient if the OS offers it. ContextKey sends only the current preview, which contains entries you explicitly marked share-ready and selected. It does not send the encrypted vault, read chatbot conversations, or call an AI provider API. A receiving app may show the text in a draft; review and send it there. Availability and behaviour depend on the browser, operating system and installed app.
+
+This is not a remote MCP connector. ChatGPT, Claude and Manus have separate remote-MCP setup and account requirements. ContextKey does not yet provide a hosted MCP endpoint or cloud sync, and will not silently upload the local vault to create one.
 
 ## Portable context format v1
 
@@ -62,12 +69,12 @@ Use **Encrypted backup** regularly. The `.ckvault` file is encrypted and can be 
 ## Important privacy limits
 
 - The app encrypts its saved vault at rest in browser storage. This is not a substitute for a secure, updated device and a strong passphrase.
-- A context pack copied to the clipboard or downloaded as `.md` is plaintext. Review it before sharing and delete exported copies when no longer needed.
+- A context pack shared to another app, copied to the clipboard or downloaded as `.md` is plaintext. The system share action hands over only the selected pack after you tap Share. Review it before sharing and delete exported copies when no longer needed.
 - Do not store passwords, recovery codes, private keys, bank details, government ID numbers, medical records, or other highly sensitive information.
 - If you forget the passphrase and have no working encrypted backup, the vault cannot be recovered.
 - Clearing Chrome site data can remove the on-device vault. Keep encrypted backups.
-- This version has no automatic sync. Moving data between devices is a manual encrypted-backup restore.
-- ContextKey does **not** control, audit, or guarantee the behaviour of ChatGPT, Claude, Gemini, or other providers. It only prepares the context you choose to share.
+- This version has no automatic sync or provider-native MCP connector. The OS share sheet is a user-triggered handoff, not an automatic chatbot integration. Moving the vault between devices is still a manual encrypted-backup restore.
+- ContextKey does **not** control, audit, or guarantee the behaviour of ChatGPT, Claude, Manus, Gemini or other providers. It does not import chat history. The receiving app decides whether it accepts shared text and how it handles it.
 
 ## Development and checks
 
