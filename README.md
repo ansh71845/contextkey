@@ -20,7 +20,7 @@ ContextKey keeps useful personal context in one place and lets you choose which 
 
 - Create a vault protected with a passphrase of at least 12 characters.
 - Encrypt saved context in the browser using PBKDF2-SHA-256 and AES-256-GCM.
-- Save, edit, search, filter, and delete context entries. Filter by privacy state or category, with a live character count while writing.
+- Save, edit, search, filter, and delete context entries. Filter by privacy state or category, with a live character count while writing (up to 50,000 characters per entry, with a 1.2 MB UTF-8 total vault payload safety ceiling).
 - Keep each new entry private by default.
 - Select only approved entries for a task-specific context pack. Packs start empty; nothing is included until you select it.
 - Optionally add purpose-based suggestions, then review and clear selections before exporting.
@@ -49,6 +49,12 @@ To inspect the source, browse this repository. Do not put your personal context,
 ## Where your data lives
 
 Vercel and GitHub Pages host the public app files, not your vault. The app does not send your entries to either host or to a ContextKey application server. The encrypted vault is saved in the browser storage for the exact site origin you use. The Vercel and GitHub Pages hostnames have separate storage, even in the same browser; use an encrypted backup and restore when moving between them. Each hosting provider may process technical web-request metadata under its own privacy documentation. 'Local-first' means your vault content is not uploaded by this app, not that the hosting visit is invisible.
+
+## Task-aware context briefs
+
+The context pack builder includes an optional task objective. It is placed at the top of the generated brief, followed by only the entries you explicitly approved and selected. This is a deterministic local compiler, not an AI summarizer: it does not infer relevance, rewrite facts, or silently select entries. You remain responsible for choosing the minimum useful context.
+
+Entries can contain up to 50,000 characters (several thousand words, depending on language and formatting). The complete vault has a 1.2 MB UTF-8 plaintext payload ceiling before encryption to reduce the risk of exhausting browser local storage. The effective limit depends on browser quota and device storage; a maximum-sized vault may not fit on every device. Keep encrypted backups.
 
 ## AI app handoff
 

@@ -16,7 +16,7 @@ ContextKey is not a chatbot, an automatic conversation collector, or a universal
 - [x] Context entries with categories, editing, searching, filtering, and deletion.
 - [x] Private-by-default entries and a separate share-ready permission.
 - [x] Empty-by-default task-specific context pack builder.
-- [x] Exact Markdown preview, character count, copy, download, and Web Share API handoff to the device's app share sheet.
+- [x] Task-aware context brief compiler with an optional objective, selected context sections, exact Markdown preview, character count, copy, download, and Web Share API handoff.
 - [x] Encrypted vault backup and verified restore flow.
 - [x] Portable contextkey-context JSON v1 export and import.
 - [x] Import validation, size limits, duplicate detection, conflict preview, and explicit item selection.
@@ -64,6 +64,10 @@ Success measures:
 - Reliability: backup restores on a second browser or device with the original passphrase.
 - Repeat use: a second pack or meaningful edit within 14 days.
 - Task value: users can point to a real task where the pack reduced repeated explanation or improved the result.
+
+## Current context-compiler boundary
+
+The task objective is user-authored and included verbatim. ContextKey does not yet use a model to rank, summarize, reconcile, or retrieve entries. The next meaningful innovation should be explainable retrieval with user approval: suggest relevant entries for the task, show why each matched, flag possible stale or conflicting facts, and require confirmation before including them. Do not add opaque automatic selection or cloud AI processing to the local-first build.
 
 ## Later phase: improve context quality
 

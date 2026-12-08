@@ -27,11 +27,14 @@ async function addEntry(page, title, content, shareable) {
   await navigate(page, 'library');
   await page.locator('#item-name').fill(title);
   await page.locator('#item-content').fill(content);
-  assert.equal(await page.locator('#content-count').innerText(), `${content.length} / 1,400`);
+  const countText = await page.locator('#content-count').innerText();
+  assert.equal(countText.split('/')[0].replace(/\D/g, ''), String(content.length),
+    'the live character count must match the entered content regardless of locale formatting');
+  assert.match(countText, /\/\s*50,000$/, 'the live counter must show the 50,000-character limit');
   if (shareable) await page.locator('.share-toggle').click();
   await page.locator('#item-form').locator('button[type="submit"]').click();
   await page.getByText(title, { exact: true }).waitFor();
-  assert.equal(await page.locator('#content-count').innerText(), '0 / 1,400');
+  assert.equal(await page.locator('#content-count').innerText(), '0 / 50,000');
 }
 
 async function verifyDataIntegrityHelpers(page) {
@@ -124,7 +127,7 @@ async function verifyDataIntegrityHelpers(page) {
 
   const oversized = await page.evaluate((timestamp) => {
     try {
-      validateBackupVault({ version: 1, items: [{ id: 'long', section: 'About', title: 'Valid', content: 'x'.repeat(1401), shareable: false, createdAt: timestamp, updatedAt: timestamp }] });
+      validateBackupVault({ version: 1, items: [{ id: 'long', section: 'About', title: 'Valid', content: 'x'.repeat(50001), shareable: false, createdAt: timestamp, updatedAt: timestamp }] });
       return 'accepted';
     } catch (error) {
       return error.message;
@@ -166,7 +169,11 @@ async function main() {
     await kdfPage.locator('#unlock-pass').fill(PASS_A);
     await kdfPage.locator('#unlock-vault').click();
     await kdfPage.locator('#app').waitFor({ state: 'visible' });
-    await addEntry(kdfPage, 'KDF iteration-preserving save', 'Saving must keep the same KDF count as the CryptoKey that encrypted the vault.', false);
+    await addEntry(kdfPage, 'KDF iteration-preserving save', 'Saving must keep the same KDF count as the CryptoKey that encrypted the vault. '.repeat(250), true);
+    await navigate(kdfPage, 'share');
+    await kdfPage.locator('#pack-task').fill('Review the selected context and explain the relevant constraints.');
+    await kdfPage.locator('[data-pack-id]').first().check();
+    assert.match(await kdfPage.locator('#pack-preview').inputValue(), /Task objective: Review the selected context/);
     const kdfPersisted = await kdfPage.evaluate(async (passphrase) => {
       const envelope = JSON.parse(localStorage.getItem('contextkey.encrypted.v1'));
       const decoded = decodeVaultEnvelope(envelope);
