@@ -269,7 +269,7 @@ test('Markdown and text imports are local, bounded, editable, selectable, and pr
   assert.match(html, /id="markdown-import-dialog"/);
   assert.match(html, /id="markdown-import-confirm"/);
   assert.match(app, /function parseMarkdownMemory\(/);
-  assert.match(app, /file\.size > 100 \* 1024/);
+  assert.match(app, /file\.size > PORTABLE_MAX_BYTES/);
   assert.match(app, /shareable: false/);
   assert.match(app, /data-markdown-title/);
   assert.match(app, /data-markdown-content/);
