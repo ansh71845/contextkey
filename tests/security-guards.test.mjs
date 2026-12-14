@@ -182,6 +182,11 @@ test('library filters distinguish private, share-ready, and category entries', (
 
 test('entry editor exposes a live character count and imported vaults have a bounded entry count', () => {
   assert.match(html, /id="content-count"/);
+  assert.match(html, /id="pack-task"/);
+  assert.match(app, /MAX_ENTRY_CONTENT_CHARS = 50000/);
+  assert.match(app, /MAX_VAULT_PLAINTEXT_BYTES = 1200000/);
+  assert.match(app, /Task objective: \${taskObjective}/);
+  assert.match(app, /pack-task.*addEventListener/);
   assert.match(app, /function updateContentCount\(\)/);
   assert.match(app, /value\.items\.length > 500/);
   assert.match(app, /value\.items\.length > 500/);
@@ -205,7 +210,7 @@ test('portable imports validate schema, size bounds, categories, timestamps, and
   assert.match(app, /PORTABLE_MAX_ENTRIES = 500/);
   assert.match(app, /SECTION_ORDER\.includes\(item\.section\)/);
   assert.match(app, /seenIds\.has\(item\.id\)/);
-  assert.match(app, /item\.content\.length > 1400/);
+  assert.match(app, /item\.content\.length > MAX_ENTRY_CONTENT_CHARS/);
 });
 
 test('portable import previews duplicates and ID conflicts without overwriting existing entries', () => {
@@ -235,7 +240,7 @@ test('backup loading rejects malformed and oversized entries instead of silently
   assert.doesNotMatch(loader, /value\.items\.filter/);
   assert.match(loader, /No vault data was changed/);
   assert.match(loader, /item\.title\.length > 70/);
-  assert.match(loader, /item\.content\.length > 1400/);
+  assert.match(loader, /item\.content\.length > MAX_ENTRY_CONTENT_CHARS/);
   assert.match(loader, /ids\.has\(item\.id\)/);
   assert.doesNotMatch(loader, /item\.(?:title|content)\.slice/);
 });
@@ -264,7 +269,7 @@ test('Markdown and text imports are local, bounded, editable, selectable, and pr
   assert.match(html, /id="markdown-import-dialog"/);
   assert.match(html, /id="markdown-import-confirm"/);
   assert.match(app, /function parseMarkdownMemory\(/);
-  assert.match(app, /file\.size > 100 \* 1024/);
+  assert.match(app, /file\.size > PORTABLE_MAX_BYTES/);
   assert.match(app, /shareable: false/);
   assert.match(app, /data-markdown-title/);
   assert.match(app, /data-markdown-content/);

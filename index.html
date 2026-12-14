@@ -213,8 +213,8 @@
               </div>
               <div class="field-group">
                 <label for="item-content">The context</label>
-                <textarea id="item-content" rows="5" maxlength="1400" required placeholder="Write one clear fact, preference, goal or project detail..."></textarea>
-                <span class="field-help context-field-meta"><span>Keep it specific and useful. Avoid sensitive information.</span><span id="content-count" aria-live="polite">0 / 1,400</span></span>
+                <textarea id="item-content" rows="5" maxlength="50000" required placeholder="Add a reusable fact, project brief, reference note or long prompt (up to 50,000 characters)..."></textarea>
+                <span class="field-help context-field-meta"><span>Keep it specific and useful. Avoid sensitive information.</span><span id="content-count" aria-live="polite">0 / 50,000</span></span>
               </div>
               <label class="share-toggle" for="item-shareable">
                 <input id="item-shareable" type="checkbox">
@@ -266,6 +266,7 @@
                   <option value="planning">Planning / decisions</option>
                 </select>
               </div>
+              <div class="field-group task-objective-field"><label for="pack-task">What should the AI help you do?</label><textarea id="pack-task" rows="3" maxlength="1200" placeholder="Describe the task, desired outcome, constraints or question. This becomes the brief at the top of your context pack."></textarea><span class="field-help">A task brief helps the receiving assistant use your selected context for this specific job.</span></div>
               <div class="picker-heading"><div><p class="eyebrow">02 / CHOOSE ENTRIES</p><h2>Share-ready context</h2></div><span id="pack-selected-count" class="count-pill">0 selected</span></div>
               <p class="picker-help">Only entries you approved in the library appear here. Nothing is selected automatically.</p>
               <div class="picker-actions"><button id="select-suggested" class="mini-button" type="button">Add suggested</button><button id="clear-selection" class="mini-button quiet-mini" type="button">Clear selection</button></div>
