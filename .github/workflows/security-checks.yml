@@ -63,6 +63,13 @@ jobs:
         env:
           CONTEXTKEY_PREVIEW_URL: https://contextkey-security-preview-git-mobile-share-s-cbc1a1-ansh-0328.vercel.app
         run: node tests/live-vercel-headers.mjs
+      - name: Verify live Vercel response headers for current feature previews
+        if: >-
+          github.event_name == 'pull_request' &&
+          contains(fromJSON('["context-engine-long-context","returning-user-vault-access","account-cloud-vault-architecture"]'), github.head_ref)
+        env:
+          CONTEXTKEY_PREVIEW_URL: ${{ github.head_ref == 'context-engine-long-context' && 'https://contextkey-security-preview-git-context-engine-b08826-ansh-0328.vercel.app' || github.head_ref == 'returning-user-vault-access' && 'https://contextkey-security-preview-git-returning-user-11a159-ansh-0328.vercel.app' || 'https://contextkey-security-preview-git-account-cloud-2180e2-ansh-0328.vercel.app' }}
+        run: node tests/live-vercel-headers.mjs
       - name: Stop static test server
         if: always()
         run: |
