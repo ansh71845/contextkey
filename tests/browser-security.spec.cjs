@@ -240,6 +240,12 @@ async function main() {
     const kdfRestoreContext = await browser.newContext(mobile);
     const kdfRestorePage = await kdfRestoreContext.newPage();
     await kdfRestorePage.goto(BASE_URL);
+    await kdfRestorePage.locator('#setup-fields').waitFor({ state: 'visible' });
+    const returningRestoreChooser = kdfRestorePage.waitForEvent('filechooser');
+    await kdfRestorePage.locator('#returning-user-restore').click();
+    const returningChooser = await returningRestoreChooser;
+    assert.equal(returningChooser.isMultiple(), false,
+      'the first-run returning-user action must open the single-file encrypted restore picker');
     await kdfRestorePage.locator('#restore-file').setInputFiles({
       name: kdfBackupDownload.suggestedFilename(),
       mimeType: 'application/json',
