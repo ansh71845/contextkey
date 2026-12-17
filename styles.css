@@ -175,6 +175,9 @@ svg { display: block; width: 20px; height: 20px; fill: none; stroke: currentColo
 .origin-notice p { margin: 5px 0; color: var(--muted); }
 .origin-notice a { display: inline-block; margin-top: 5px; color: var(--green); font-weight: 750; text-underline-offset: 3px; }
 .gate-fields { display: grid; gap: 14px; }
+.returning-user-panel { display: grid; gap: 9px; margin-top: 5px; padding: 14px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-soft); }
+.returning-user-title { margin: 0; color: var(--ink); font-size: 11px; font-weight: 720; }
+.returning-user-panel .field-help { margin: 0; }
 .field-group { display: grid; gap: 7px; min-width: 0; }
 .field-group label, .gate-fields label:not(.password-toggle), .select-panel > label, .preview-panel > label {
   color: var(--ink);
