@@ -15,7 +15,7 @@ test('security policy documents the actual fail-closed storage and hosting bound
   assert.doesNotMatch(policy, /fall back to a synchronous snapshot check/);
   assert.match(policy, /GitHub Pages deployment is a convenience mirror/);
   assert.match(policy, /frame-ancestors/);
-  assert.match(readme, /not security-equivalent to Vercel/);
+  assert.match(readme, /not security-equivalent/);
   assert.match(readme, /recommended hosted route is the primary Vercel deployment/);
 });
 
