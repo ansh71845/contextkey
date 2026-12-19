@@ -23,6 +23,8 @@ test('secret scanning pins the scanner image and scans all fetched Git refs and 
   const scanner = readFileSync(new URL('../.github/workflows/secret-scanning.yml', import.meta.url), 'utf8');
   assert.match(scanner, /actions\/checkout@[0-9a-f]{40}/);
   assert.match(scanner, /fetch-depth: 0/);
+  assert.match(scanner, /GIT_CONFIG_KEY_0: safe\\.directory/);
+  assert.match(scanner, /GIT_CONFIG_VALUE_0: \/github\/workspace/);
   assert.match(scanner, /docker:\/\/ghcr\.io\/gitleaks\/gitleaks@sha256:[0-9a-f]{64}/);
   assert.match(scanner, /args: git --redact --exit-code 2 --log-opts=--all \./);
   assert.doesNotMatch(scanner, /gitleaks-action/);
