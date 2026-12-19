@@ -8,7 +8,7 @@
 
 **Try the live app:** open the link above in Chrome. No account or AI API key is required. Create a vault, add a small sample entry, and build a context pack. On Android, use Chrome's **Add to Home screen** option if you want an app-like shortcut.
 
-**GitHub Pages deployment:** <https://ansh71845.github.io/contextkey/> is also available. Each hostname has separate browser storage, so a vault created on one site will not automatically appear on the other. Use an encrypted backup and restore to move between them.
+**GitHub Pages mirror:** <https://ansh71845.github.io/contextkey/> remains available as a secondary convenience copy. It has separate browser storage from Vercel and cannot receive the same app-specific HTTP response headers. Its meta CSP is only a partial fallback and cannot enforce `frame-ancestors`. Do not treat GitHub Pages as security-equivalent to Vercel or use it as the recommended primary deployment. Use an encrypted backup and restore to move between origins.
 
 > **Experimental MVP:** ContextKey is an early prototype, not a professionally audited security product. Test it with non-sensitive sample information only.
 
@@ -35,7 +35,7 @@ ContextKey keeps useful personal context in one place and lets you choose which 
 
 ## Run it on Android
 
-The encryption API requires a secure browser origin. The simplest free route is GitHub Pages:
+The encryption API requires a secure browser origin. The recommended hosted route is the primary Vercel deployment:
 
 1. Open the [primary ContextKey app](https://contextkey-security-preview.vercel.app/) in Chrome on Android. Keep using the same hostname for your vault.
 2. Create your vault using a strong passphrase that you can remember. There is no password-reset service.
@@ -49,6 +49,8 @@ To inspect the source, browse this repository. Do not put your personal context,
 ## Where your data lives
 
 Vercel and GitHub Pages host the public app files, not your vault. The app does not send your entries to either host or to a ContextKey application server. The encrypted vault is saved in the browser storage for the exact site origin you use. The Vercel and GitHub Pages hostnames have separate storage, even in the same browser; use an encrypted backup and restore when moving between them. Each hosting provider may process technical web-request metadata under its own privacy documentation. 'Local-first' means your vault content is not uploaded by this app, not that the hosting visit is invisible.
+
+Vercel is the recommended hosted copy because this repository configures application-specific HTTP response headers there. GitHub Pages cannot be configured with the same headers for this project. Its HTML meta CSP is not equivalent to a response-header CSP and cannot enforce `frame-ancestors`; therefore the Pages mirror is not security-equivalent.
 
 ## AI app handoff
 
@@ -78,7 +80,7 @@ Use **Encrypted backup** regularly. The `.ckvault` file is encrypted and can be 
 
 ## Development and checks
 
-The runtime app is plain HTML, CSS, and JavaScript. It has no production build step or runtime package dependencies. Automated checks run in GitHub Actions with Node.js 22 and Playwright.
+The runtime app is plain HTML, CSS, and JavaScript. It has no production build step or runtime package dependencies. Automated checks run in GitHub Actions with Node.js 22 and Playwright. A separate Gitleaks workflow scans the full Git history on pull requests, main-branch pushes, manual dispatch, and a weekly schedule.
 
 For local testing, serve this folder at `http://127.0.0.1:4173` (or another secure origin). With Node.js 22 installed, run `npm install --no-save --no-package-lock playwright@1.65.1`, then `npx playwright install chromium`. Start a static server in the repository root on port 4173, then run:
 

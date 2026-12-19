@@ -8,6 +8,31 @@ const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
 const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+test('security policy documents the actual fail-closed storage and hosting boundaries', () => {
+  const policy = readFileSync(new URL('../SECURITY.md', import.meta.url), 'utf8');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.match(policy, /Vault writes require the Web Locks API and fail closed/);
+  assert.doesNotMatch(policy, /fall back to a synchronous snapshot check/);
+  assert.match(policy, /GitHub Pages deployment is a convenience mirror/);
+  assert.match(policy, /frame-ancestors/);
+  assert.match(readme, /not security-equivalent/);
+  assert.match(readme, /recommended hosted route is the primary Vercel deployment/);
+});
+
+test('secret scanning pins the scanner image and scans all fetched Git refs and history', () => {
+  const scanner = readFileSync(new URL('../.github/workflows/secret-scanning.yml', import.meta.url), 'utf8');
+  assert.match(scanner, /actions\/checkout@[0-9a-f]{40}/);
+  assert.match(scanner, /fetch-depth: 0/);
+  assert.match(scanner, /GIT_CONFIG_KEY_0: safe\.directory/);
+  assert.match(scanner, /GIT_CONFIG_VALUE_0: \/github\/workspace/);
+  assert.match(scanner, /docker:\/\/ghcr\.io\/gitleaks\/gitleaks@sha256:[0-9a-f]{64}/);
+  assert.match(scanner, /args: git --redact --exit-code 2 --log-opts=--all \./);
+  assert.doesNotMatch(scanner, /gitleaks-action/);
+  assert.match(scanner, /pull_request:/);
+  assert.match(scanner, /push:/);
+  assert.match(scanner, /schedule:/);
+  assert.match(scanner, /permissions:\s+contents: read/);
+});
 
 function relativeLuminance(hex) {
   const channels = hex.replace('#', '').match(/.{2}/g).map((part) => parseInt(part, 16) / 255);
@@ -25,6 +50,7 @@ function contrastRatio(foreground, background) {
 test('secondary GitHub Pages origin warns about separate browser vault storage', () => {
   assert.match(html, /id="origin-notice"/);
   assert.match(html, /separate browser storage from the primary Vercel app/);
+  assert.match(html, /not the recommended primary deployment/);
   assert.match(html, /export an encrypted backup before switching sites/);
   assert.match(html, /https:\/\/contextkey-security-preview\.vercel\.app\//);
   assert.match(app, /window\.location\.hostname !== 'ansh71845\.github\.io'/);
