@@ -8,6 +8,28 @@ const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
 const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
 const workflow = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
 const vercel = JSON.parse(readFileSync(new URL('../vercel.json', import.meta.url), 'utf8'));
+test('security policy documents the actual fail-closed storage and hosting boundaries', () => {
+  const policy = readFileSync(new URL('../SECURITY.md', import.meta.url), 'utf8');
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  assert.match(policy, /Vault writes require the Web Locks API and fail closed/);
+  assert.doesNotMatch(policy, /fall back to a synchronous snapshot check/);
+  assert.match(policy, /GitHub Pages deployment is a convenience mirror/);
+  assert.match(policy, /frame-ancestors/);
+  assert.match(readme, /not security-equivalent to Vercel/);
+  assert.match(readme, /recommended hosted route is the primary Vercel deployment/);
+});
+
+test('secret scanning is pinned and scans complete Git history without PR comments or artifacts', () => {
+  const scanner = readFileSync(new URL('../.github/workflows/secret-scanning.yml', import.meta.url), 'utf8');
+  assert.match(scanner, /gitleaks\/gitleaks-action@[0-9a-f]{40} # v2\.3\.9/);
+  assert.match(scanner, /fetch-depth: 0/);
+  assert.match(scanner, /pull_request:/);
+  assert.match(scanner, /push:/);
+  assert.match(scanner, /schedule:/);
+  assert.match(scanner, /GITLEAKS_ENABLE_COMMENTS: "false"/);
+  assert.match(scanner, /GITLEAKS_ENABLE_UPLOAD_ARTIFACT: "false"/);
+  assert.match(scanner, /permissions:\s+contents: read/);
+});
 
 function relativeLuminance(hex) {
   const channels = hex.replace('#', '').match(/.{2}/g).map((part) => parseInt(part, 16) / 255);
@@ -25,6 +47,7 @@ function contrastRatio(foreground, background) {
 test('secondary GitHub Pages origin warns about separate browser vault storage', () => {
   assert.match(html, /id="origin-notice"/);
   assert.match(html, /separate browser storage from the primary Vercel app/);
+  assert.match(html, /not the recommended primary deployment/);
   assert.match(html, /export an encrypted backup before switching sites/);
   assert.match(html, /https:\/\/contextkey-security-preview\.vercel\.app\//);
   assert.match(app, /window\.location\.hostname !== 'ansh71845\.github\.io'/);
