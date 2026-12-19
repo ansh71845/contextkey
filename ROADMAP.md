@@ -2,6 +2,7 @@
 
 **Status:** Planning document; no application behavior is changed by this file.  
 **Baseline:** `main` at `e5c2ef66043b24999dc90a167da0ea7e8f23eb3b` (2026-12-18 review).  
+**MCP and authentication design:** [MCP_AND_AUTH_DESIGN.md](MCP_AND_AUTH_DESIGN.md), added 2026-12-19.  
 **Related proposals:** [PR #29](https://github.com/ansh71845/contextkey/pull/29), [PR #30](https://github.com/ansh71845/contextkey/pull/30), [PR #31](https://github.com/ansh71845/contextkey/pull/31).
 
 ## 1. Product direction
@@ -23,7 +24,7 @@ The differentiator is the controlled transformation from stored context to a tas
 
 The current MVP is local-first. Vault content is encrypted in browser storage for one exact site origin. There is no account system, cloud sync, server database, or provider-native ChatGPT/Claude/Manus integration.
 
-The Android share action uses the operating system's Web Share API. It hands off the reviewed context-pack preview; it is not an MCP connection or a guaranteed direct integration with a particular assistant.
+The Android share action uses the operating system's Web Share API. It hands off the reviewed context-pack preview; it is not an MCP connection or a guaranteed direct integration with a particular assistant. The proposed future MCP feature makes ContextKey the remote MCP server; users add its verified endpoint to each AI client.
 
 The MVP is experimental and has not been professionally security-audited. Use non-sensitive sample information while testing. Do not describe it as a secure, audited, or production-grade vault.
 
@@ -110,6 +111,20 @@ If a backend is later approved and an authorised account owner can manage its te
 
 A successful sign-in is not proof that the user's vault can be decrypted. Cross-device recovery must pass real-device tests before it is advertised.
 
+### Phase 5 — Verified MCP access for AI clients
+
+The detailed architecture and acceptance plan is in [MCP_AND_AUTH_DESIGN.md](MCP_AND_AUTH_DESIGN.md). This phase is deliberately separate from encrypted cloud sync because a remote MCP tool must return readable content to an AI client.
+
+- ContextKey acts as the remote MCP **server**. It supplies one production HTTPS endpoint; each supported AI client is configured with that URL and completes a separate OAuth grant.
+- Do not build an arbitrary MCP URL importer into the first version. That would make ContextKey an outbound MCP client and adds a different security surface.
+- Add real account verification and managed passkey sign-in only through a maintained identity provider. Account identity, MCP authorisation and vault decryption remain separate.
+- Use OAuth 2.1 Authorization Code + PKCE, audience-bound short-lived tokens, least-privilege read-only scopes, per-client revocation and server-side verification on every request.
+- Remote access is opt-in through a published collection containing only individually selected entries. Clearly disclose that the hosted MCP service and receiving AI client can process returned plaintext; do not call this zero-knowledge or local-only.
+- Implement Streamable HTTP, protocol negotiation, Origin validation, metadata discovery and the read-only ContextKey tools described in the design document.
+- Add the MCP & AI connections page only after the endpoint, identity service, consent, grant, handshake and revocation paths exist and pass end-to-end tests.
+
+**Exit criteria:** each advertised AI client completes real authentication, MCP initialization and tool discovery; reads only a published collection; and loses access immediately after revocation or expiry. Tests must use synthetic data before any real user data.
+
 ## 5. Non-negotiable product and security rules
 
 - Private by default; no entry is exported unless the user explicitly approves it.
@@ -117,6 +132,7 @@ A successful sign-in is not proof that the user's vault can be decrypted. Cross-
 - Never send the whole vault to an assistant or backend as a shortcut.
 - Never silently overwrite a vault, discard a sync conflict, or downgrade an encryption envelope.
 - No custom password storage or plaintext key escrow.
+- No fake sign-in, OAuth, MCP endpoint, client connection state or success notification.
 - No fake metrics, fake reviews, placeholder controls, or claims of integrations that have not been tested.
 - Keep the interface mobile-first, accessible, and visually restrained.
 - Keep privacy and security claims aligned with the actual implementation and tests.
@@ -142,14 +158,15 @@ A release is not ready merely because the page loads. Require:
 2. Keep PR #31 in draft while the cryptographic design blockers are unresolved.
 3. After any approved merges, run the combined regression suite and verify the resulting deployment.
 4. Only then scope Phase 2 as small, testable pull requests.
+5. Treat MCP and account authentication as blocked until the provider/domain, data-publication disclosure, OAuth and key-recovery gates in MCP_AND_AUTH_DESIGN.md are satisfied.
 
 ## 8. Explicitly out of scope for this roadmap
 
 - A chatbot or general-purpose AI assistant inside ContextKey.
-- Direct provider-native ChatGPT, Claude, or Manus APIs/MCP without a separately designed and secured integration.
+- Direct provider-native ChatGPT, Claude, or Manus APIs; the future interoperability route is the scoped remote MCP server described in MCP_AND_AUTH_DESIGN.md.
 - Automatic cloud upload of the existing local vault.
 - Passkey-only recovery promises.
-- Server-side access to plaintext context.
+- Unconsented or unbounded server-side access to plaintext context. The explicit MCP-published collection is a separately disclosed exception and must be scoped, expiring and revocable.
 - Claims of professional security certification or audit.
 
 ---
