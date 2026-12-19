@@ -21,15 +21,15 @@ test('security policy documents the actual fail-closed storage and hosting bound
 
 test('secret scanning pins the scanner image and scans all fetched Git refs and history', () => {
   const scanner = readFileSync(new URL('../.github/workflows/secret-scanning.yml', import.meta.url), 'utf8');
-  assert.match(scanner, /actions\\/checkout@[0-9a-f]{40}/);
+  assert.match(scanner, /actions\/checkout@[0-9a-f]{40}/);
   assert.match(scanner, /fetch-depth: 0/);
-  assert.match(scanner, /docker:\\/\\/ghcr\\.io\\/gitleaks\\/gitleaks@sha256:[0-9a-f]{64}/);
-  assert.match(scanner, /args: git --redact --exit-code 2 --log-opts=--all \\./);
+  assert.match(scanner, /docker:\/\/ghcr\.io\/gitleaks\/gitleaks@sha256:[0-9a-f]{64}/);
+  assert.match(scanner, /args: git --redact --exit-code 2 --log-opts=--all \./);
   assert.doesNotMatch(scanner, /gitleaks-action/);
   assert.match(scanner, /pull_request:/);
   assert.match(scanner, /push:/);
   assert.match(scanner, /schedule:/);
-  assert.match(scanner, /permissions:\\s+contents: read/);
+  assert.match(scanner, /permissions:\s+contents: read/);
 });
 
 function relativeLuminance(hex) {
