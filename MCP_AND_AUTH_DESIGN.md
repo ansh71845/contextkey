@@ -2,7 +2,7 @@
 
 **Status:** Implementation specification; no runtime feature is enabled by this document.  
 **Reviewed:** 2026-12-19  
-**Related:** [Product and engineering roadmap](ROADMAP.md), [account and encrypted-vault proposal](ACCOUNT_CLOUD_VAULT_ARCHITECTURE.md).
+**Related:** [Product and engineering roadmap](ROADMAP.md), [account and encrypted-vault proposal](https://github.com/ansh71845/contextkey/pull/31).
 
 ## 1. Decision: ContextKey is the MCP server
 
@@ -57,12 +57,12 @@ A remote AI client cannot retrieve plaintext context from a server that never ha
 
 The first remote design should use an explicit **MCP-published collection**:
 
-1. The user unlocks the local vault.
+1. The user signs in to a verified ContextKey account and separately unlocks the local vault.
 2. The user creates a named collection by selecting individual entries. The collection starts empty.
 3. The app shows the exact entries and explains that publishing makes this selected text available to the ContextKey remote service and the AI client that receives tool results.
 4. The user explicitly publishes the collection. Private or merely share-ready entries are not automatically added.
 5. The service stores only the selected collection, bound to the authenticated account and a unique collection ID. It must not mirror the complete local vault.
-6. The collection has an explicit expiry. The initial implementation should require renewal at least every 24 hours; revocation removes the active grant and published collection.
+6. The collection has an explicit expiry. The initial implementation should require renewal at least every 24 hours. Revoking one AI client's grant invalidates only that client's access; unpublishing the collection removes the published snapshot and all grants tied to it.
 7. The UI distinguishes local-only, published, expired and revoked states using server-confirmed state.
 8. Removing an entry from the local vault does not silently imply that a previously published snapshot was removed. The user must be shown and confirm the remote collection update/revocation.
 
@@ -78,7 +78,7 @@ Requirements:
 - Follow the official MCP transport and authorization specifications current at implementation time.
 - Negotiate and validate protocol versions. Do not hard-code a version without checking client support.
 - Implement the current Streamable HTTP message flow and maintain only the backwards compatibility required by tested target clients.
-- Validate the HTTP Origin on every request and reject invalid origins to mitigate DNS-rebinding attacks.
+- When an HTTP Origin header is present, validate it on every request and reject invalid origins to mitigate DNS-rebinding attacks. Do not require a browser Origin header from server-to-server clients, and never treat Origin validation as authentication.
 - Enforce authentication and authorization on every protected request, not only during initialization.
 - Validate JSON-RPC shape, request IDs, method names, input schemas, payload sizes and rate limits.
 - Return protocol errors for unsupported versions/methods; never convert an authentication failure into a success response.
