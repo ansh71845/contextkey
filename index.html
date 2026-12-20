@@ -74,8 +74,12 @@
             </div>
           </div>
           <button id="create-vault" class="button button-primary button-full" type="button">Create encrypted vault <span aria-hidden="true">→</span></button>
-          <button class="restore-from-gate text-button" type="button">Restore an encrypted backup</button>
-          <p class="fine-print">There is no password reset. Keep your passphrase and an encrypted backup somewhere safe.</p>
+          <div class="returning-user-panel">
+            <p class="returning-user-title">Already have a ContextKey vault?</p>
+            <button id="returning-user-restore" class="restore-from-gate button button-secondary button-full" type="button">Restore my existing vault</button>
+            <p class="field-help">Select your encrypted backup and enter the passphrase used to create it. Your passphrase is not an online account login.</p>
+          </div>
+          <p class="fine-print">Your vault is stored separately by each browser and website address. To use it on another device or ContextKey URL, restore an encrypted backup. Keep your passphrase and backup safe.</p>
         </div>
 
         <div id="unlock-fields" class="gate-fields" hidden>
